@@ -137,6 +137,17 @@ def _delete_batch(
 
                 session.execute(delete(Message).where(Message.workflow_run_id.in_(workflow_run_ids)))
 
+            # A conversation can outlive its expired runs: keep it while it still has messages
+            if conversation_id_list:
+                active_conversation_ids = set(
+                    session.scalars(
+                        select(Message.conversation_id)
+                        .where(Message.conversation_id.in_(conversation_id_list))
+                        .distinct()
+                    )
+                )
+                conversation_id_list = [cid for cid in conversation_id_list if cid not in active_conversation_ids]
+
             if conversation_id_list:
                 session.execute(
                     delete(ConversationVariable).where(ConversationVariable.conversation_id.in_(conversation_id_list))

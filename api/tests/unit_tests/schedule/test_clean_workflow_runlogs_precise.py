@@ -332,3 +332,31 @@ def test_delete_batch_keeps_cascade_in_caller_transaction(
 
     with session_maker() as session:
         assert _row_ids(session) == (retained_rows if outcome == "commit" else original_rows)
+
+
+def test_delete_batch_keeps_conversation_that_still_has_messages(
+    cleanup_module: ModuleType,
+    session_maker: sessionmaker[Session],
+) -> None:
+    with session_maker.begin() as session:
+        expired_run = _seed_batch(session)
+        recent_run = _seed_batch(session)
+        conversation_id = session.scalars(
+            select(Message.conversation_id).where(Message.workflow_run_id == expired_run.id)
+        ).one()
+        # A later message of the same conversation belongs to a run that has not expired yet.
+        recent_message = session.scalars(select(Message).where(Message.workflow_run_id == recent_run.id)).one()
+        recent_message.conversation_id = conversation_id
+
+    repository = WorkflowRepositoryFactory.create_api_workflow_run_repository(session_maker)
+    with session_maker.begin() as session:
+        assert cleanup_module._delete_batch(session, repository, [expired_run], attempt_count=0)
+
+    with session_maker() as session:
+        assert session.get(Conversation, conversation_id) is not None
+        assert session.scalars(
+            select(ConversationVariable.id).where(ConversationVariable.conversation_id == conversation_id)
+        ).all()
+        assert session.scalars(
+            select(Message.workflow_run_id).where(Message.conversation_id == conversation_id)
+        ).all() == [recent_run.id]
