@@ -32,6 +32,22 @@ this is more specific text.
         assert title_1.strip() == "title 1"
         assert value.strip() == "this is balabala text"
 
+    @pytest.mark.parametrize(
+        ("heading", "title"),
+        [
+            ("# Using C# and F#", "Using C# and F#"),
+            ("## Fix for issue #123", "Fix for issue #123"),
+            ("## Closing sequence ##", "Closing sequence"),
+            ("## ###", ""),
+        ],
+    )
+    def test_markdown_to_tups_keeps_hashes_that_belong_to_the_title(self, heading: str, title: str) -> None:
+        extractor = MarkdownExtractor(file_path="dummy_path")
+
+        tups = extractor.markdown_to_tups(f"{heading}\nbody\n")
+
+        assert tups[1][0] == title
+
     def test_markdown_to_tups_keeps_code_block_headers_literal(self) -> None:
         markdown = """# Header
 before

@@ -91,11 +91,25 @@ class MarkdownExtractor(BaseExtractor):
         markdown_tups.append((current_header, current_text))
 
         markdown_tups = [
-            (re.sub(r"#", "", key).strip() if key else None, re.sub(r"<.*?>", "", value))
-            for key, value in markdown_tups
+            (self._heading_title(key) if key else None, re.sub(r"<.*?>", "", value)) for key, value in markdown_tups
         ]
 
         return markdown_tups
+
+    @staticmethod
+    def _heading_title(line: str) -> str:
+        """Return the title of an ATX heading line.
+
+        Precondition: `line` starts with one or more `#` followed by whitespace.
+        Postcondition: the opening marker, a closing `#` run that is separated by
+        whitespace, and surrounding whitespace are removed; every other `#` is
+        kept. Runs in linear time and may return an empty string.
+        """
+        title = line.lstrip("#").strip()
+        without_closing = title.rstrip("#")
+        if not without_closing or without_closing[-1].isspace():
+            return without_closing.rstrip()
+        return title
 
     def remove_images(self, content: str) -> str:
         """Get a dictionary of a markdown file from its path."""
